@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>🌎 Calculadora de Rutas Migratorias</title>
+
+  <!-- Enlace a la hoja de estilos de Leaflet para mostrar mapas -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <!-- Librería Leaflet para manipular mapas -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <style>
+    /* Estilos generales del body */
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f4f6f8;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Estilos del header de la página */
+    header {
+      background: #2a4d69;
+      color: white;
+      text-align: center;
+      padding: 15px 0;
+      font-size: 1.6em;
+      letter-spacing: 1px;
+    }
+
+    /* Panel central donde se seleccionan las ciudades y transporte */
+    .panel {
+      background: white;
+      width: 420px;
+      margin: 20px auto;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Estilo de los select y botones */
+    select, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 1em;
+    }
+
+    /* Estilo específico para los botones */
+    button {
+      background: #2a4d69;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    button:hover {
+      background: #4b86b4; /* Cambio de color al pasar el mouse */
+    }
+
+    /* Estilo del mapa */
+    #map {
+      height: 450px;
+      margin: 20px;
+      border-radius: 10px;
+    }
+
+    /* Estilo del div que muestra los resultados */
+    #resultado {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 1.1em;
+    }
+
+    /* Estilo de botones de transporte (flexbox para organizar) */
+    .transport-buttons {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-top: 15px;
+    }
+
+    .transport-buttons button {
+      width: 48%;
+      margin-bottom: 5px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header de la aplicación -->
+  <header>🌍 Calculadora de Rutas Migratorias</header>
+
+  <!-- Panel principal con selects y botones -->
+  <div class="panel">
+    <label for="inicio">Ciudad de inicio:</label>
+    <select id="inicio">
+      <!-- Opción por defecto -->
+      <option value="">-- Selecciona una ciudad --</option>
+      <!-- Opciones de ciudades disponibles -->
+      <option value="asuncion">Asunción</option>
+      <option value="buenos aires">Buenos Aires</option>
+      <option value="madrid">Madrid</option>
+      <option value="nueva york">Nueva York</option>
+      <option value="tokio">Tokio</option>
+      <option value="paris">París</option>
+      <option value="londres">Londres</option>
+      <option value="berlin">Berlín</option>
+      <option value="sydney">Sídney</option>
+      <option value="rio de janeiro">Río de Janeiro</option>
+      <option value="ciudad de mexico">Ciudad de México</option>
+      <option value="moscu">Moscú</option>
+      <option value="beijing">Beijing</option>
+      <option value="roma">Roma</option>
+      <option value="estambul">Estambul</option>
+      <option value="dubai">Dubái</option>
+      <option value="toronto">Toronto</option>
+      <option value="singapur">Singapur</option>
+      <option value="los angeles">Los Ángeles</option>
+      <option value="cape town">Ciudad del Cabo</option>
+    </select>
+
+    <label for="destino">Ciudad de destino:</label>
+    <select id="destino">
+      <!-- Igual que el select anterior -->
+      <option value="">-- Selecciona una ciudad --</option>
+      <option value="asuncion">Asunción</option>
+      <option value="buenos aires">Buenos Aires</option>
+      <option value="madrid">Madrid</option>
+      <option value="nueva york">Nueva York</option>
+      <option value="tokio">Tokio</option>
+      <option value="paris">París</option>
+      <option value="londres">Londres</option>
+      <option value="berlin">Berlín</option>
+      <option value="sydney">Sídney</option>
+      <option value="rio de janeiro">Río de Janeiro</option>
+      <option value="ciudad de mexico">Ciudad de México</option>
+      <option value="moscu">Moscú</option>
+      <option value="beijing">Beijing</option>
+      <option value="roma">Roma</option>
+      <option value="estambul">Estambul</option>
+      <option value="dubai">Dubái</option>
+      <option value="toronto">Toronto</option>
+      <option value="singapur">Singapur</option>
+      <option value="los angeles">Los Ángeles</option>
+      <option value="cape town">Ciudad del Cabo</option>
+    </select>
+
+    <!-- Botones para seleccionar medio de transporte -->
+    <div class="transport-buttons">
+      <button onclick="calcular('pie')">🚶 A pie</button>
+      <button onclick="calcular('barco')">🚢 Barco</button>
+      <button onclick="calcular('tren')">🚆 Tren</button>
+      <button onclick="calcular('avion')">✈️ Avión</button>
+    </div>
+
+    <!-- Div donde se mostrará el resultado de distancia y tiempo -->
+    <div id="resultado"></div>
+  </div>
+
+  <!-- Contenedor del mapa -->
+  <div id="map"></div>
+
+  <script>
+    // Crear el mapa centrado en coordenadas [0,0] con zoom 2
+    var map = L.map('map').setView([0, 0], 2);
+
+    // Capa base del mapa usando OpenStreetMap
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Objeto con las coordenadas (latitud, longitud) de cada ciudad
+    const ciudades = {
+      "asuncion": [-25.2637, -57.5759],
+      "buenos aires": [-34.6037, -58.3816],
+      "madrid": [40.4168, -3.7038],
+      "nueva york": [40.7128, -74.0060],
+      "tokio": [35.6764, 139.6500],
+      "paris": [48.8566, 2.3522],
+      "londres": [51.5074, -0.1278],
+      "berlin": [52.5200, 13.4050],
+      "sydney": [-33.8688, 151.2093],
+      "rio de janeiro": [-22.9068, -43.1729],
+      "ciudad de mexico": [19.4326, -99.1332],
+      "moscu": [55.7558, 37.6173],
+      "beijing": [39.9042, 116.4074],
+      "roma": [41.9028, 12.4964],
+      "estambul": [41.0082, 28.9784],
+      "dubai": [25.276987, 55.296249],
+      "toronto": [43.65107, -79.347015],
+      "singapur": [1.3521, 103.8198],
+      "los angeles": [34.0522, -118.2437],
+      "cape town": [-33.9249, 18.4241]
+    };
+
+    // Función que calcula la distancia y tiempo según medio de transporte
+    function calcular(medio) {
+      // Obtener valores seleccionados de los selects
+      let origen = document.getElementById("inicio").value;
+      let destino = document.getElementById("destino").value;
+      let resultado = document.getElementById("resultado");
+
+      // Verificar que se hayan seleccionado ambas ciudades
+      if (!origen || !destino) {
+        resultado.innerHTML = "<p style='color:red;'>⚠️ Selecciona ambas ciudades.</p>";
+        return; // Salir de la función si falta algún dato
+      }
+
+      // Obtener coordenadas de las ciudades seleccionadas
+      let coord1 = ciudades[origen];
+      let coord2 = ciudades[destino];
+
+      // Cálculo de distancia usando fórmula Haversine
+      let R = 6371; // Radio de la Tierra en km
+      let dLat = (coord2[0] - coord1[0]) * Math.PI / 180; // Diferencia latitud en radianes
+      let dLon = (coord2[1] - coord1[1]) * Math.PI / 180; // Diferencia longitud en radianes
+      let a = Math.sin(dLat / 2) ** 2 + Math.cos(coord1[0] * Math.PI / 180) *
+              Math.cos(coord2[0] * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      let c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      let distancia = R * c; // Distancia final en km
+
+      // Definir velocidad según medio de transporte
+      let velocidad;
+      let emoji;
+      switch(medio) {
+        case 'pie':
+          velocidad = 5; // km/h
+          emoji = "🚶";
+          break;
+        case 'barco':
+          velocidad = 30; // km/h
+          emoji = "🚢";
+          break;
+        case 'tren':
+          velocidad = 80; // km/h
+          emoji = "🚆";
+          break;
+        case 'avion':
+          velocidad = 800; // km/h
+          emoji = "✈️";
+          break;
+      }
+
+      // Calcular tiempo estimado en horas
+      let tiempoH = distancia / velocidad;
+
+      // Mostrar resultado en el div
+      resultado.innerHTML = `
+        <h3>Distancia: ${distancia.toFixed(2)} km</h3>
+        <p>${emoji} Tiempo estimado: ${tiempoH.toFixed(1)} horas (${(tiempoH / 24).toFixed(1)} días)</p>
+      `;
+
+      // Limpiar marcadores y líneas anteriores del mapa
+      map.eachLayer(function (layer) {
+        if (layer instanceof L.Marker || layer instanceof L.Polyline) {
+          map.removeLayer(layer);
+        }
+      });
+
+      // Agregar capa base nuevamente
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+
+      // Dibujar marcadores en mapa para origen y destino
+      L.marker(coord1).addTo(map).bindPopup("Inicio: " + origen);
+      L.marker(coord2).addTo(map).bindPopup("Destino: " + destino);
+
+      // Dibujar línea entre origen y destino
+      L.polyline([coord1, coord2], { color: 'blue', weight: 3 }).addTo(map);
+
+      // Ajustar el zoom del mapa para que se vea toda la ruta
+      map.fitBounds([coord1, coord2]);
+    }
+  </script>
+
+</body>
+</html>
